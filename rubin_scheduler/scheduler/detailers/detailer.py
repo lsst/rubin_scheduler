@@ -18,6 +18,7 @@ __all__ = (
     "RandomFilterDetailer",
     "RandomBandDetailer",
     "BandSortDetailer",
+    "BandSortGuessAheadDetailer",
     "TruncatePreTwiDetailer",
     "TrackingInfoDetailer",
     "AltAz2RaDecDetailer",
@@ -602,6 +603,91 @@ class BandSortDetailer(BaseDetailer):
         indicies = []
         for bandname in order_to_set:
             indicies.append(np.where(observation_array["band"] == bandname)[0])
+
+        indices = np.concatenate(indicies)
+
+        return observation_array[indices]
+
+
+class BandSortGuessAheadDetailer(BaseDetailer):
+    """Detailer that sorts an array of observations by specified
+    band order, in order to minimize filter changes. Guesses
+    what filter one should end on based on moon phase.
+
+    Useful for scripted surveys with many filter changes like DDFs.
+
+    Parameters
+    ----------
+    desired_band_order : `str`
+        The desired band order. Default of None retains order
+        and only moves observations up if they match the current filter.
+    loaded_first : `bool`
+        If True, then the currently-in-use filter is always moved to
+        the start of the desired band order, to remove the first filter change.
+    guess_ahead: `bool`
+        Should we try and guess a good filter to end the sequence on
+    sun_limit : `float`
+        Sun altitude to consider gray/bright time (degrees).
+    moon_phase_limit: `float`
+        Phase to consider the moon to be gray/bright if it is
+        above the horizon (percent).
+    """
+
+    def __init__(
+        self,
+        desired_band_order: str = None,
+        loaded_first: bool = True,
+        guess_ahead: bool = True,
+        sun_limit: float = -18,
+        moon_phase_limit: float = 20.0,
+    ):
+        self.desired_band_order = desired_band_order
+        self.loaded_first = loaded_first
+        self.guess_ahead = guess_ahead
+        self.sun_limit_rad = np.radians(sun_limit)
+        self.moon_phase_limit = moon_phase_limit
+
+    def is_dark(self, conditions):
+        """Are we currently in dark time or not"""
+        result = True
+        if conditions.sun_alt >= self.sun_limit_rad:
+            return False
+        if (conditions.moon_alt > 0.0) & (conditions.moon_phase >= self.moon_phase_limit):
+            return False
+        return result
+
+    def __call__(
+        self, observation_array: ObservationArray, conditions: features.Conditions
+    ) -> ObservationArray:
+
+        order_to_set = copy.copy(self.desired_band_order)
+
+        u_vals, indx = np.unique(observation_array["band"], return_index=True)
+        # If we have only 1 filter, nothing to sort, so return
+        if np.size(u_vals) == 1:
+            return observation_array
+
+        if order_to_set is None:
+            # unique values, in order they appear, as a string
+            order_to_set = "".join(u_vals[np.argsort(indx)].tolist())
+
+        if self.guess_ahead:
+            if self.is_dark(conditions):
+                # It's dark, so we should try to end in
+                # a bluer filter
+                order_to_set = "yzirgu"
+            else:
+                # It's gray or bright, end in a red filter
+                order_to_set = "ugrizy"
+
+        if self.loaded_first:
+            order_to_set = order_to_set.replace(conditions.current_band, "")
+            order_to_set = conditions.current_band + order_to_set
+        indicies = []
+        for bandname in order_to_set:
+            indx = np.where(observation_array["band"] == bandname)[0]
+            if np.size(indx) > 0:
+                indicies.append(indx)
 
         indices = np.concatenate(indicies)
 

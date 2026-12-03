@@ -59,6 +59,7 @@ class TestDetailers(unittest.TestCase):
             detailers.ChunkByHADetailer,
             detailers.RotspUpdateDetailer,
             detailers.ExtinctionLimitDetailer,
+            detailers.BandSortGuessAheadDetailer,
         ]
 
         for det in det_list:
@@ -189,6 +190,43 @@ class TestDetailers(unittest.TestCase):
         det = detailers.BandSortDetailer(desired_band_order="rgz", loaded_first=False)
         out_obs = det(obs, conditions)
         self.assertTrue(np.all(out_obs["band"] == ["r", "r", "g", "g", "z"]))
+
+    def test_band_sort_guess_detailer(self):
+        obs = ObservationArray(5)
+        input_bands = ["r", "g", "r", "g", "z"]
+        for i in range(len(obs)):
+            obs[i]["band"] = input_bands[i]
+
+        # Start with dark time
+        conditions = Conditions()
+        conditions.mounted_bands = ["g", "r", "i", "z", "y"]
+        conditions.current_band = "g"
+        conditions.sun_alt = np.radians(-30)
+        conditions.moon_alt = np.radians(-30)
+        conditions.moon_phase = 99.0
+
+        det = detailers.BandSortGuessAheadDetailer(loaded_first=True, guess_ahead=False)
+        out_obs = det(obs, conditions)
+        self.assertTrue(np.all(out_obs["band"] == ["g", "g", "r", "r", "z"]))
+
+        # In dark time, so blue should go last (but g first since it's loaded)
+        det = detailers.BandSortGuessAheadDetailer(loaded_first=True, guess_ahead=True)
+        out_obs = det(obs, conditions)
+        self.assertTrue(np.all(out_obs["band"] == ["g", "g", "z", "r", "r"]))
+
+        # Switch to bright time from sun
+        conditions.sun_alt = np.radians(-12)
+        det = detailers.BandSortGuessAheadDetailer(loaded_first=True, guess_ahead=True)
+        out_obs = det(obs, conditions)
+        self.assertTrue(np.all(out_obs["band"] == ["g", "g", "r", "r", "z"]))
+
+        # Bright time from moon
+        conditions.sun_alt = np.radians(-30)
+        conditions.moon_alt = np.radians(30)
+
+        det = detailers.BandSortGuessAheadDetailer(loaded_first=True, guess_ahead=True)
+        out_obs = det(obs, conditions)
+        self.assertTrue(np.all(out_obs["band"] == ["g", "g", "r", "r", "z"]))
 
     def test_copycol(self):
         obs = ObservationArray(3)
