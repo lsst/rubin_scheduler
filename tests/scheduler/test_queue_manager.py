@@ -161,6 +161,32 @@ class TestQM(unittest.TestCase):
         all_valid_obs = qm.request_observation(conditions, whole_queue=True)
         assert np.size(all_valid_obs) == 1
 
+        # Check with no basis functions
+        # Test queue manager with cloud dodging
+        qm = BaseQueueManager(detailers=[detailer], basis_functions=[], check_clouds=True)
+
+        observations = ObservationArray(n=3)
+        observations["RA"] = np.radians(np.arange(0, 3, 90))
+        observations["dec"] = np.radians([-20, -30, -40])
+        observations["band"] = "r"
+        observations["target_id"] = np.arange(3)
+        observations["extinction_limit"] = 0.8
+
+        qm.set_queue(observations)
+
+        conditions = Conditions()
+        conditions.mjd = SURVEY_START_MJD + 10
+        # Add a cloud map
+        cloud_map = CloudMap()
+        clear = np.zeros(hp.nside2npix(nside=16))
+        cloud_map.add_frame(clear, conditions.mjd)
+        conditions.cloud_maps = cloud_map
+
+        # Check for valid observations - should be all
+        # now because footprint no longer masking anything
+        all_valid_obs = qm.request_observation(conditions, whole_queue=True)
+        assert np.size(all_valid_obs) == 3
+
 
 if __name__ == "__main__":
     unittest.main()
