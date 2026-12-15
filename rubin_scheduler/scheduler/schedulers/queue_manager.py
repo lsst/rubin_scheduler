@@ -159,7 +159,12 @@ class BaseQueueManager:
             cloud_mask = self.check_cloud_map(conditions, extinction_limit=extinction_limit)
             #  Add cloud mask to previous mask/reward.
             if np.size(cloud_mask) > 1:
-                nside = hp.npix2nside(reward.size)
+                # If reward is a healpix map
+                if np.size(reward) > 1:
+                    nside = hp.npix2nside(np.size(reward))
+                # Otherwise just use conditions
+                else:
+                    nside = conditions.nside
                 cloud_mask = match_hp_resolution(cloud_mask, nside)
             reward = reward + cloud_mask
 
