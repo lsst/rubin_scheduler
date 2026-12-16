@@ -10,8 +10,13 @@ class TestCloudMap(unittest.TestCase):
 
     def test_cloudmap(self):
         nside = 32
+        zeros = np.zeros(hp.nside2npix(nside))
         n_pix = hp.nside2npix(nside)
         cm = CloudMap()
+
+        # Check that before we add data, we get zeros
+        map1 = cm.extinction_closest(0)
+        assert np.all(map1 == zeros)
 
         n_frames = 10
         rng = np.random.default_rng(seed=42)
@@ -28,12 +33,12 @@ class TestCloudMap(unittest.TestCase):
         assert np.size(map1) == n_pix
 
         # check that going too far from used times
-        # returns zero
+        # returns an array
         map2 = cm.extinction_closest(5000)
-        assert map2 == 0
+        assert np.all(map2 == zeros)
 
         map3 = cm.extinction_closest(-5000)
-        assert map3 == 0
+        assert np.all(map3 == zeros)
 
         # Now with uncertainty frames
         cm = CloudMap()
@@ -49,8 +54,8 @@ class TestCloudMap(unittest.TestCase):
         # check that going too far from used times
         # returns zero
         map2, uncert2 = cm.extinction_closest(5000, uncert=True)
-        assert map2 == 0
-        assert uncert2 == 0
+        assert np.all(map2 == zeros)
+        assert np.all(uncert2 == zeros)
 
 
 if __name__ == "__main__":
