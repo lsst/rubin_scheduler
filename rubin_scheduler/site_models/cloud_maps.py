@@ -26,6 +26,7 @@ class CloudMap(object):
         self.cloud_extinction_hparrays = []
         self.cloud_extinction_uncerts = []
         self.max_frames = max_frames
+        self.empty_value = np.zeros(hp.nside2npix(nside_out), float)
 
     def add_frame(self, input_cloud_extinction, mjd, nested=False, uncert=None):
         """Add a frame. Will be converted to ring order if needed
@@ -98,20 +99,20 @@ class CloudMap(object):
 
         """
 
-        # No frames loaded, return zero
+        # No frames loaded, return zero array.
         if np.size(self.mjds) == 0:
             if uncert:
-                return 0, 0
+                return self.empty_value, self.empty_value
             else:
-                return 0
+                return self.empty_value
 
         diff = np.abs(np.array(self.mjds) - mjd)
         # If we don't have a close enough map, just return zero
         if np.min(diff) > self.time_limit:
             if uncert:
-                return 0, 0
+                return self.empty_value, self.empty_value
             else:
-                return 0
+                return self.empty_value
         indx = np.min(np.where(diff == diff.min())[0])
         if hpid is not None:
             if uncert:
