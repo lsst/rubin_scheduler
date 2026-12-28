@@ -39,6 +39,7 @@ def sim_runner(
     snapshot_dir="",
     save_on_fail=True,
     update_conditions_every_obs=False,
+    initial_obs=None,
 ):
     """
     run a simulation
@@ -83,6 +84,8 @@ def sim_runner(
         Update the conditions after every observation. Useful for
         checking if ToOs are causing proper queue flushes.
         Default False.
+    initial_obs : `ObservationArray`
+        Observations to prepend to the output observations.
     """
 
     if extra_info is None:
@@ -274,6 +277,11 @@ def sim_runner(
     print("Flushed %i observations from queue for being stale" % scheduler.flushed)
     print("Completed %i observations" % len(observations))
     print("ran in %i min = %.1f hours" % (runtime / 60.0, runtime / 3600.0))
+    # If we have initial observations
+    if initial_obs is not None:
+        print("Prepending %i observations" % len(initial_obs))
+        observations = np.concatenate([initial_obs, observations])
+
     if len(observations) > 0:
         if filename is not None:
             print("Writing results to ", filename)
