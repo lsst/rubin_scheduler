@@ -419,7 +419,7 @@ class BlobSurvey(GreedySurvey):
             self.reward = -np.inf
             return self.reward
 
-        if self.area_required is not None:
+        if self.area_required_sqdeg is not None:
             max_indices = np.where(self.reward == np.nanmax(self.reward))[0]
             if np.size(max_indices) == 0:
                 # This is the case if everything is masked
@@ -434,8 +434,8 @@ class BlobSurvey(GreedySurvey):
                 )
                 good_area = np.where(
                     (np.abs(self.reward) >= 0) & (IntRounded(distances) < IntRounded(self.max_radius_peak))
-                )[0].size * hp.nside2pixarea(self.nside)
-                if good_area < self.area_required:
+                )[0].size * hp.nside2pixarea(self.nside, degrees=True)
+                if good_area < self.area_required_sqdeg:
                     self.reward = -np.inf
 
         self.reward_checked = True
@@ -586,17 +586,19 @@ class BlobPairsSurvey(BlobSurvey):
         super().__init__(basis_functions, basis_weights, dither=dither, **kwargs)
         self.n_visits = n_visits
         if additional_area_limits is not None:
-            self.additional_area_limits = (
+            self.additional_area_limits_sterr = (
                 np.array(additional_area_limits) * (np.pi / 180.0) ** 2
             )  # To steradians
+            self.additional_area_limits_sqdeg = np.array(additional_area_limits)
         else:
-            self.additional_area_limits = None
+            self.additional_area_limits_sqdeg = None
+            self.additional_area_limits_sterr = None
         if additional_masks is None:
             self.additional_masks = []
         else:
             self.additional_masks = additional_masks
 
-    def _check_area(self, reward, area_required):
+    def _check_area(self, reward, area_required_sqdeg):
         # Are there any valid reward pixels remaining
         result = True
         if np.sum(np.isfinite(reward)) > 0:
@@ -607,7 +609,7 @@ class BlobPairsSurvey(BlobSurvey):
             valid_pix = np.where(
                 np.logical_not(np.isnan(reward)) & (IntRounded(distances) < IntRounded(self.max_radius_peak))
             )[0]
-            if np.size(valid_pix) * self.pixarea < area_required:
+            if np.size(valid_pix) * self.pixarea_sqdeg < area_required_sqdeg:
                 result = False
         else:
             result = False
@@ -643,21 +645,21 @@ class BlobPairsSurvey(BlobSurvey):
                 return result
         # If we need to check that the reward function has enough
         # area available
-        if self.area_required is not None:
+        if self.area_required_sqdeg is not None:
             reward = self.calc_reward_basic(conditions)
-            result = self._check_area(reward, self.area_required)
+            result = self._check_area(reward, self.area_required_sqdeg)
 
         # We have enough area, go ahead and return
         if result:
             return result
 
         # Check if we apply more masks, we meet other area constraints
-        if self.additional_area_limits is not None:
+        if self.additional_area_limits_sqdeg is not None:
             passed = []
             reward = self.calc_reward_basic(conditions)
-            for area_required, bf in zip(self.additional_area_limits, self.additional_masks):
+            for area_required_sqdeg, bf in zip(self.additional_area_limits_sqdeg, self.additional_masks):
                 masked_reward = reward * bf(conditions)
-                passed.append(self._check_area(masked_reward, area_required))
+                passed.append(self._check_area(masked_reward, area_required_sqdeg))
             result = np.any(passed)
 
         return result
