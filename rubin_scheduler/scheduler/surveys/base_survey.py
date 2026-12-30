@@ -555,6 +555,8 @@ class BaseMarkovSurvey(BaseSurvey):
             science_program=science_program,
             observation_reason=observation_reason,
         )
+        self.pixarea_sqdeg = hp.nside2pixarea(nside, degrees=True)
+        self.pixarea_sterr = hp.nside2pixarea(nside)
 
         self.basis_weights = basis_weights
         self.current_night = 0
@@ -584,10 +586,11 @@ class BaseMarkovSurvey(BaseSurvey):
         else:
             self.smoothing_kernel = None
 
+        self.area_required_sqdeg = area_required
         if area_required is None:
-            self.area_required = area_required
+            self.area_required_sterr = area_required
         else:
-            self.area_required = area_required * (np.pi / 180.0) ** 2  # To steradians
+            self.area_required_sterr = area_required * (np.pi / 180.0) ** 2  # To steradians
 
         # Start tracking the night
         self.night = -1
@@ -628,7 +631,7 @@ class BaseMarkovSurvey(BaseSurvey):
                 return result
         # If we need to check that the reward function has enough
         # area available
-        if self.area_required is not None:
+        if self.area_required_sqdeg is not None:
             reward = self.calc_reward_basic(conditions)
             # Are there any valid reward pixels remaining
             if np.sum(np.isfinite(reward)) > 0:
@@ -637,7 +640,7 @@ class BaseMarkovSurvey(BaseSurvey):
                     self.ra, self.dec, self.ra[max_reward_indx], self.dec[max_reward_indx]
                 )
                 valid_pix = np.where(np.logical_not(np.isnan(reward)) & (distances < self.max_radius_peak))[0]
-                if np.size(valid_pix) * self.pixarea < self.area_required:
+                if np.size(valid_pix) * self.pixarea_sqdeg < self.area_required_sqdeg:
                     result = False
             else:
                 result = False
@@ -751,9 +754,11 @@ class BaseMarkovSurvey(BaseSurvey):
         if self.smoothing_kernel is not None:
             self.smooth_reward()
 
-        if self.area_required is not None:
-            good_area = np.where(np.abs(self.reward) >= 0)[0].size * hp.nside2pixarea(self.nside)
-            if good_area < self.area_required:
+        if self.area_required_sqdeg is not None:
+            good_area = np.where(np.abs(self.reward) >= 0)[0].size * hp.nside2pixarea(
+                self.nside, degrees=True
+            )
+            if good_area < self.area_required_sqdeg:
                 self.reward = -np.inf
 
         return self.reward
