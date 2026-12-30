@@ -46,22 +46,46 @@ def sim_runner(
 
     Parameters
     ----------
-    survey_length : float (3.)
-        The length of the survey ot run (days)
-    step_none : float (15)
+    observatory : `ModelObservatory`
+        A model obervatory of the style in
+        rubin_scheduler.scheduler.model_observatory.
+    scheduler : `CoreScheduler`
+        Scheduler object from
+        rubin_scheduler.scheduler.schedulers.CoreScheduler
+    band_scheduler : `BandSwapScheduler`
+        Object to control when filters are loaded and
+        available. From
+        rubin_scheduler.scheduler.schedulers.filter_scheduler
+    sim_start_mjd : `float`
+        MJD to use for the start of the simulation. Default of None
+        will use the ModelObservatory.mjd. Setting a value will
+        be used to set ModelObservatory.mjd.
+    filename : `str`
+        Filename to write output to. Default of None will result
+        in no output to disk.
+    delete_past : `bool`
+        Default of True will overwrite existing `filename`.
+    n_visit_limit : `int`
+        Stop after N visits even if sim_duration has not yet
+        been reached. Convienent for debugging.
+    survey_duration : `float` (3.)
+        The length of the survey to run (days)
+    step_none : `float` (15)
         The amount of time to advance if the scheduler fails to
         return a target (minutes).
-    extra_info : dict (None)
+    extra_info : `dict` (None)
         If present, dict gets added onto the information from the
         observatory model.
-    event_table : np.array (None)
+    verbose : `bool`
+        Have some verbosity and print percent of sim completed.
+    event_table : `np.NDarray` (None)
         Any ToO events that were included in the simulation
-    record_rewards : bool (False)
+    record_rewards : `bool` (False)
         Save computed rewards
-    start_result_size : int
+    start_result_size : `int`
         Size of observations array to pre-allocate at the start of
         the run. Default 2e5.
-    append_result_size : int
+    append_result_size : `int`
         Size of observations array to append if start_result_size is
         too small. Default 2.5e6.
     anomalous_overhead_func: `Callable` or None
@@ -86,6 +110,7 @@ def sim_runner(
         Default False.
     initial_obs : `ObservationArray`
         Observations to prepend to the output observations.
+        These observation are not added to the `CoreScheduler`.
     """
 
     if extra_info is None:

@@ -432,9 +432,13 @@ class BlobSurvey(GreedySurvey):
                     self.ra[max_reward_indx],
                     self.dec[max_reward_indx],
                 )
-                good_area = np.where(
-                    (np.abs(self.reward) >= 0) & (IntRounded(distances) < IntRounded(self.max_radius_peak))
-                )[0].size * hp.nside2pixarea(self.nside, degrees=True)
+                good_area = (
+                    np.where(
+                        (np.abs(self.reward) >= 0)
+                        & (IntRounded(distances) < IntRounded(self.max_radius_peak))
+                    )[0].size
+                    * self.pixarea_sqdeg
+                )
                 if good_area < self.area_required_sqdeg:
                     self.reward = -np.inf
 
